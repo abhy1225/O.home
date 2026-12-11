@@ -131,14 +131,16 @@ export function BackupForm({ initial }: { initial: BackupPost | null }) {
     const items: UpFile[] = Array.from(list).map(x => ({
       id: newId(), name: x.name, size: x.size, url: URL.createObjectURL(x), file: x, original: true,
     }));
-    setFiles(f => [...f, ...items]);
+    // 최신 미디어가 위로 (사용자 요청) — 새로 고른 묶음을 목록 맨 앞에 넣는다. 묶음 안은 고른 순서 유지
+    setFiles(f => [...items, ...f]);
   };
 
   const addUrl = () => {
     // Imgur의 BBCode 복사 형식 [img]URL[/img]도 그대로 붙여넣을 수 있게 한다.
     const src = mediaUrl.trim().replace(/^\[img\]\s*/i, '').replace(/\s*\[\/img\]$/i, '').trim();
     if (!/^https?:\/\//i.test(src)) { toast('http:// 또는 https://로 시작하는 주소를 입력해 주세요'); return; }
-    setFiles(f => [...f, { id: newId(), name: isVideoRef(src) ? '동영상 URL' : '이미지 URL', ref: src, original: true }]);
+    // 최신 미디어가 위로 (사용자 요청) — 파일 업로드와 같이 맨 앞에 넣는다
+    setFiles(f => [{ id: newId(), name: isVideoRef(src) ? '동영상 URL' : '이미지 URL', ref: src, original: true }, ...f]);
     setMediaUrl('');
     setUrlOpen(false);
   };
