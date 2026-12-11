@@ -43,9 +43,15 @@ export default function BackupDetailPage() {
     );
   }
 
-  const imgs: { url?: string; ph?: string }[] = p.images.length
-    ? p.images.map(u => ({ url: u }))
-    : p.phList.map(c => ({ ph: c }));
+  /* 이미지가 하나도 없는 글 (사용자 제보) — 수정에서 이미지를 다 지우고 저장하면 images·phList가
+     둘 다 빈 배열이 되어, 단일형에서 imgs[cur].url을 읽다가 화면 전체가 오류로 떨어졌다.
+     빈 목록이어도 글은 열리게 하고(삭제·수정을 위해), 본문 자리에 안내만 띄운다 */
+  const images = p.images ?? [];
+  const imgs: { url?: string; ph?: string }[] = images.length
+    ? images.map(u => ({ url: u }))
+    : (p.phList ?? []).map(c => ({ ph: c }));
+  const noMedia = imgs.length === 0;
+  const at = Math.min(cur, Math.max(0, imgs.length - 1));   // 이미지 수가 줄었을 때 범위 밖을 읽지 않게
   /* 글쓴이 확인 (v2.0 발견) — **둘 다 없을 때 같다고 보면 안 된다.**
      예전 글이나 손님이 쓴 글은 authorId가 없는데, 비로그인 방문자도 user?.id가 없어
      `undefined === undefined`로 통과했다 — 아무나 남의 글을 고치고 지울 수 있었다 */
@@ -101,7 +107,9 @@ export default function BackupDetailPage() {
             dangerouslySetInnerHTML={{ __html: sanitizeHtml(p.desc) }} />
         )}
 
-        {p.type === 'log' ? (
+        {noMedia ? (
+          <div style={{ textAlign: 'center', padding: 44, fontSize: 13, color: 'var(--faint)' }}>등록된 이미지가 없습니다</div>
+        ) : p.type === 'log' ? (
           /* 로그형 — 웹툰식 세로 스크롤 · 이미지 사이 틈 없이 이어 붙임 (만화 연결) */
           <div style={{ borderRadius: 10, overflow: 'hidden' }}>
             {imgs.map((im, i) => <Img key={i} im={im} />)}
@@ -124,10 +132,10 @@ export default function BackupDetailPage() {
                   grid는 암시적 row가 콘텐츠 높이로 늘어나 max-height:100%가 무력화됨(세로 긴 그림 잘림) → flex (v1.9) */}
               <div style={{
                 position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                cursor: imgs[cur].url && !isVideoRef(imgs[cur].url) ? 'zoom-in' : undefined,
+                cursor: imgs[at].url && !isVideoRef(imgs[at].url) ? 'zoom-in' : undefined,
               }}
-                onClick={() => { if (imgs[cur].url && !isVideoRef(imgs[cur].url)) setLbOpen(true); }}>
-                <Img im={imgs[cur]} natural />
+                onClick={() => { if (imgs[at].url && !isVideoRef(imgs[at].url)) setLbOpen(true); }}>
+                <Img im={imgs[at]} natural />
               </div>
               {imgs.length > 1 && (
                 <>
@@ -141,7 +149,7 @@ export default function BackupDetailPage() {
             {imgs.length > 1 && (
               <div className="thumb-strip">
                 {imgs.map((im, i) => (
-                  <div key={i} className={`t ${i === cur ? 'on' : ''}`} onClick={() => setCur(i)}>
+                  <div key={i} className={`t ${i === at ? 'on' : ''}`} onClick={() => setCur(i)}>
                     <Img im={im} ratio="4/3" />
                   </div>
                 ))}
@@ -152,8 +160,8 @@ export default function BackupDetailPage() {
       </div>
 
       {/* 단일형·단일(세로) 확대 보기 — 뷰어와 같은 순번에서 시작, ‹ ›로 이어 넘김 */}
-      {lbOpen && (p.type === 'single' || p.type === 'vlist') && p.images.length > 0 && !isVideoRef(p.images[cur]) && (
-        <Lightbox srcs={p.images} index={cur} onClose={() => setLbOpen(false)} />
+      {lbOpen && (p.type === 'single' || p.type === 'vlist') && images.length > 0 && !isVideoRef(images[at]) && (
+        <Lightbox srcs={images} index={at} onClose={() => setLbOpen(false)} />
       )}
 
       <ConfirmModal open={delAsk} title="게시물을 삭제하시겠습니까?" body="삭제한 게시물은 복구할 수 없습니다."
